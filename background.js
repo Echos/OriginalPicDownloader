@@ -8,6 +8,7 @@ const DEFAULT_SETTINGS = {
   showOverlay: true,
   preferFormat: 'orig',
   skipSavedImages: false,
+  hideSavedPosts: false,
 };
 
 const SAVED_IMAGES_KEY = 'savedImages';
@@ -39,6 +40,11 @@ chrome.downloads.onChanged.addListener(async (delta) => {
 chrome.commands.onCommand.addListener(async (command) => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.id) return;
+
+  if (command === 'toggle-hide-saved-posts') {
+    await toggleHideSavedPosts(tab);
+    return;
+  }
 
   let messageType = null;
   if (command === 'download-hovered-image') messageType = 'DOWNLOAD_HOVERED';
@@ -80,6 +86,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   return false;
 });
+
+// 保存済みの投稿の非表示を切り替える。結果が見えるよう X のタブでだけ受け付ける
+async function toggleHideSavedPosts(tab) {
+  if (!/^https:\/\/(?:x|twitter)\.com\//.test(tab.url || '')) return;
+  const { hideSavedPosts } = await chrome.storage.sync.get({ hideSavedPosts: DEFAULT_SETTINGS.hideSavedPosts });
+  const enabled = !hideSavedPosts;
+  // 各タブへの反映は content_script が storage の変更を受けて行う
+  await chrome.storage.sync.set({ hideSavedPosts: enabled });
+  chrome.tabs.sendMessage(tab.id, { type: 'SHOW_HIDE_SAVED_POSTS_TOAST', enabled }).catch(() => {});
+}
 
 // ダウンロード処理
 async function handleDownloads(images) {

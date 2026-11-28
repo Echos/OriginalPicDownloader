@@ -14,6 +14,7 @@ const state = {
     showOverlay: true,
     skipSavedImages: false,
     askBeforeSave: false,
+    hideSavedPosts: false,
   },
   savedMediaKeys: new Set(),
   videoUrlsByTweetId: new Map(),
@@ -37,9 +38,17 @@ async function loadCsMessages(lang) {
 
 // 設定を読み込む
 async function loadSettings() {
-  const s = await chrome.storage.sync.get({ showOverlay: true, skipSavedImages: false, askBeforeSave: false, language: 'ja' });
+  const s = await chrome.storage.sync.get({
+    showOverlay: true,
+    skipSavedImages: false,
+    askBeforeSave: false,
+    hideSavedPosts: false,
+    language: 'ja',
+  });
+  const wasHiding = state.settings.hideSavedPosts;
   state.settings = s;
   await loadCsMessages(s.language || 'ja');
+  if (s.hideSavedPosts !== wasHiding) applyHideSavedPostsSetting(s.hideSavedPosts);
   // showOverlay 変更時にオーバーレイの表示/非表示を切り替え
   document.querySelectorAll(`.${XIV_BTN_CLASS}-wrap`).forEach((el) => {
     updateSavedMarker(el, el.classList.contains('xiv-is-saved'));
@@ -160,6 +169,7 @@ async function refreshSavedMarkers() {
     // 保存指示の直後はまだ記録前のことがあるため、画面側の状態も加味する
     updateSavedMarker(el, state.savedMediaKeys.has(key));
   });
+  updateHiddenPosts();
 }
 
 function updateSavedMarker(el, isSaved) {
@@ -182,10 +192,12 @@ function renderSavedMarkers() {
     refreshTargetImageUrl(el);
     updateSavedMarker(el, state.savedMediaKeys.has(getMediaKey(el.dataset.mediaUrl)));
   });
+  updateHiddenPosts();
 }
 
 // 保存指示と同時にチェックを表示する。失敗時は SAVED_IMAGES_REMOVED で取り消す
 function markMediaSaved(media) {
+  keepPostsWithMediaKeys(media.map((item) => getMediaKey(item.url)));
   // 保存ダイアログを出す設定では、ファイル名の確定まで保存が成立しない
   if (state.settings.askBeforeSave) return;
   media.forEach((item) => {
@@ -695,9 +707,12 @@ function navigateOverlay(delta) {
 }
 
 function closeImageOverlay() {
+  const wasOpen = !!document.getElementById(XIV_OVERLAY_ID);
   document.getElementById(XIV_OVERLAY_ID)?.remove();
   overlayImages = [];
   currentOverlayIndex = 0;
+  // 拡大表示中に保留した非表示の更新を反映する
+  if (wasOpen && hiddenPostsUpdatePending) updateHiddenPosts();
 }
 
 function isTyping() {
@@ -724,6 +739,15 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (isTyping()) return;
+
+  // X の j/k 移動が非表示の投稿で止まらないよう、隠した投稿を飛ばす
+  if ((e.key === 'j' || e.key === 'k') && !overlayOpen && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    if (focusNextVisiblePost(e.key === 'j' ? 1 : -1)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    return;
+  }
 
   if (e.key === 'a' && !overlayOpen) {
     const article = state.focusedArticle;
@@ -853,7 +877,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
   }
 
+  if (message.type === 'SHOW_HIDE_SAVED_POSTS_TOAST') {
+    showToast(csT(message.enabled ? 'toastHideSavedPostsOn' : 'toastHideSavedPostsOff'));
+    return false;
+  }
+
   if (message.type === 'SAVED_IMAGES_UPDATED') {
+    keepPostsWithMediaKeys(message.keys || []);
     (message.keys || []).forEach((key) => state.savedMediaKeys.add(key));
     renderSavedMarkers();
     return false;
@@ -863,6 +893,213 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     unmarkMediaKeys(message.keys || []);
     return false;
   }
+});
+
+// ============================================================
+// 保存済みメディアのある投稿の非表示
+// ============================================================
+const XIV_HIDDEN_ATTR = 'data-xiv-hidden-saved';
+const XIV_TOAST_ID = 'xiv-toast';
+const ARTICLE_SELECTOR = 'article[data-testid="tweet"]';
+// j/k で投稿へ移動したとき、X の上部の固定ヘッダーに隠れない位置へ置く
+const POST_SCROLL_TOP_OFFSET = 60;
+// X の仮想リストが並び直すまで、表示位置を合わせ続けるフレーム数
+const SCROLL_ANCHOR_FRAMES = 20;
+
+let hiddenPostsUpdatePending = false;
+
+function ensureHiddenPostsStyle() {
+  if (document.getElementById('xiv-hidden-posts-style')) return;
+  const style = document.createElement('style');
+  style.id = 'xiv-hidden-posts-style';
+  style.textContent = `[${XIV_HIDDEN_ATTR}] { display: none !important; }`;
+  (document.head || document.documentElement).appendChild(style);
+}
+
+function getTopLevelArticles() {
+  return [...document.querySelectorAll(ARTICLE_SELECTOR)]
+    .filter((article) => !article.parentElement?.closest(ARTICLE_SELECTOR));
+}
+
+// 引用された投稿の中の要素か (引用の枠は role="link" の div)
+function isInQuotedPost(el, article) {
+  const quote = el.closest('div[role="link"]');
+  return Boolean(quote && article.contains(quote));
+}
+
+// 投稿そのもののメディアの判定キー (引用の中のメディアは含めない)
+function getOwnMediaKeys(article) {
+  return [...article.querySelectorAll(`.${XIV_BTN_CLASS}-wrap`)]
+    .filter((wrap) => !isInQuotedPost(wrap, article))
+    .map((wrap) => getMediaKey(refreshTargetImageUrl(wrap) || wrap.dataset.mediaUrl))
+    .filter(Boolean);
+}
+
+// 投稿の個別ページで開いている投稿か
+function isFocalPost(article) {
+  const match = location.pathname.match(/\/status\/(\d+)/);
+  if (!match) return false;
+  const pattern = new RegExp(`/status/${match[1]}(?:[/?#]|$)`);
+  return [...article.querySelectorAll('a[href*="/status/"]')]
+    .some((link) => !isInQuotedPost(link, article) && pattern.test(link.getAttribute('href') || ''));
+}
+
+// 非表示にする要素。X の仮想リストが高さ 0 として扱えるよう、セルの中身を隠す
+function getHideTarget(article) {
+  const cell = article.closest('[data-testid="cellInnerDiv"]');
+  if (!cell) return article;
+  return cell.firstElementChild?.contains(article) ? cell.firstElementChild : cell;
+}
+
+function isPostHidden(article) {
+  return getHideTarget(article).hasAttribute(XIV_HIDDEN_ATTR);
+}
+
+function shouldHidePost(article) {
+  if (!state.settings.hideSavedPosts) return false;
+  // 保存した直後の投稿は、操作の邪魔にならないよう画面から外れるまで残す
+  if (article.dataset.xivKeep === '1') return false;
+  if (isFocalPost(article)) return false;
+  return getOwnMediaKeys(article).some((key) => state.savedMediaKeys.has(key));
+}
+
+// 保存したメディアを含む、表示中の投稿に「残す」印を付ける
+function keepPostsWithMediaKeys(keys) {
+  const keySet = new Set(keys.filter(Boolean));
+  if (!keySet.size) return;
+  getTopLevelArticles().forEach((article) => {
+    if (isPostHidden(article)) return;
+    if (getOwnMediaKeys(article).some((key) => keySet.has(key))) article.dataset.xivKeep = '1';
+  });
+}
+
+function updateHiddenPosts() {
+  // 拡大表示中は後ろの画面を動かさず、閉じたときにまとめて反映する
+  if (document.getElementById(XIV_OVERLAY_ID)) {
+    hiddenPostsUpdatePending = true;
+    return;
+  }
+  hiddenPostsUpdatePending = false;
+
+  const plan = getTopLevelArticles().map((article) => ({
+    target: getHideTarget(article),
+    hide: shouldHidePost(article),
+  }));
+  const changes = plan.filter(({ target, hide }) => target.hasAttribute(XIV_HIDDEN_ATTR) !== hide);
+  // 中身が入れ替わって投稿がなくなった要素は戻す
+  const orphans = [...document.querySelectorAll(`[${XIV_HIDDEN_ATTR}]`)]
+    .filter((el) => !el.querySelector(ARTICLE_SELECTOR) && !el.matches(ARTICLE_SELECTOR));
+  if (!changes.length && !orphans.length) return;
+
+  ensureHiddenPostsStyle();
+  keepScrollAnchor(plan, () => {
+    changes.forEach(({ target, hide }) => target.toggleAttribute(XIV_HIDDEN_ATTR, hide));
+    orphans.forEach((el) => el.removeAttribute(XIV_HIDDEN_ATTR));
+  });
+}
+
+// 画面内で表示が続く投稿を基準にし、上側の投稿の増減で表示位置が飛ばないようにする
+function keepScrollAnchor(plan, mutate) {
+  const anchor = plan.find(({ target, hide }) => {
+    if (hide || target.hasAttribute(XIV_HIDDEN_ATTR)) return false;
+    const rect = target.getBoundingClientRect();
+    return rect.height > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+  })?.target;
+  let lastViewTop = anchor?.getBoundingClientRect().top;
+  let lastDocTop = lastViewTop + window.scrollY;
+
+  mutate();
+  if (!anchor) return;
+
+  // X の仮想リストは数フレーム遅れて並び直すため、しばらく位置を合わせ続ける。
+  // ずれを直すのは、基準の投稿が文書内で動き、画面上でも動いたときだけ
+  // (ブラウザのスクロールアンカーが直した場合や、ユーザーのスクロールでは何もしない)
+  let frames = 0;
+  const adjust = () => {
+    if (!anchor.isConnected) return;
+    const viewTop = anchor.getBoundingClientRect().top;
+    const docShift = viewTop + window.scrollY - lastDocTop;
+    if (docShift !== 0 && viewTop !== lastViewTop) window.scrollBy(0, docShift);
+    lastViewTop = anchor.getBoundingClientRect().top;
+    lastDocTop = lastViewTop + window.scrollY;
+    if (++frames < SCROLL_ANCHOR_FRAMES) requestAnimationFrame(adjust);
+  };
+  adjust();
+}
+
+function applyHideSavedPostsSetting(enabled) {
+  state.settings.hideSavedPosts = enabled;
+  // On にしたときは「残す」印も外し、保存済みの投稿をまとめて隠す
+  if (enabled) {
+    document.querySelectorAll(`${ARTICLE_SELECTOR}[data-xiv-keep]`).forEach((article) => {
+      delete article.dataset.xivKeep;
+    });
+    scheduleSavedMarkerRefresh();
+  }
+  updateHiddenPosts();
+}
+
+// 次 (または前) の投稿が非表示なら、表示中の投稿まで飛ばして移動する
+function focusNextVisiblePost(direction) {
+  if (!state.settings.hideSavedPosts) return false;
+  const current = document.activeElement?.closest?.(ARTICLE_SELECTOR);
+  if (!current) return false;
+  const articles = getTopLevelArticles();
+  const index = articles.indexOf(current);
+  const neighbor = articles[index + direction];
+  if (index < 0 || !neighbor || !isPostHidden(neighbor)) return false;
+
+  let target = null;
+  for (let i = index + direction; i >= 0 && i < articles.length; i += direction) {
+    if (!isPostHidden(articles[i])) {
+      target = articles[i];
+      break;
+    }
+  }
+  if (!target) {
+    // 読み込み済みの投稿がすべて非表示なら、先を読み込ませるためにスクロールする
+    window.scrollBy(0, direction * window.innerHeight * 0.8);
+    return true;
+  }
+  target.focus({ preventScroll: true });
+  window.scrollTo({ top: target.getBoundingClientRect().top + window.scrollY - POST_SCROLL_TOP_OFFSET });
+  return true;
+}
+
+function showToast(text) {
+  document.getElementById(XIV_TOAST_ID)?.remove();
+  const toast = document.createElement('div');
+  toast.id = XIV_TOAST_ID;
+  toast.setAttribute('role', 'status');
+  toast.textContent = text;
+  toast.style.cssText = `
+    position: fixed;
+    left: 50%;
+    bottom: 32px;
+    transform: translateX(-50%);
+    z-index: 1000000;
+    background: rgba(15,23,42,0.92);
+    color: #fff;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 9999px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+    pointer-events: none;
+    transition: opacity 0.2s;
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    setTimeout(() => toast.remove(), 250);
+  }, 1800);
+}
+
+// ショートカットや設定画面での切り替えを、再読み込みなしで反映する
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync' || !changes.hideSavedPosts) return;
+  const enabled = Boolean(changes.hideSavedPosts.newValue);
+  if (enabled !== state.settings.hideSavedPosts) applyHideSavedPostsSetting(enabled);
 });
 
 // ============================================================

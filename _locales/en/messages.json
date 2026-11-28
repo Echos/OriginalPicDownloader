@@ -4,6 +4,7 @@
 
   "cmdDownloadHovered": { "message": "Download hovered or focused tweet media" },
   "cmdDownloadAll":     { "message": "Download all media in focused post" },
+  "cmdToggleHideSavedPosts": { "message": "Toggle hiding posts with already-saved media" },
 
   "statusHoverPrompt": { "message": "Hover over a post with media" },
   "statusNotXTab":     { "message": "No active X tab" },
@@ -57,10 +58,14 @@
   "hintAskBeforeSave": { "message": "A dialog will open for each download, overriding browser settings." },
   "labelSkipSavedImages": { "message": "Do not save media that was already saved" },
   "hintSkipSavedImages":  { "message": "When enabled, downloads are not started for media that was saved before." },
+  "labelHideSavedPosts":  { "message": "Hide posts with already-saved media from the timeline" },
+  "hintHideSavedPosts":   { "message": "Hides posts that have at least one saved media item (media in quoted posts is ignored). A post you just saved stays visible until it scrolls off screen. Can also be toggled with a keyboard shortcut." },
 
   "sectionShortcuts":    { "message": "Keyboard Shortcuts" },
   "shortcutHoverSave":   { "message": "Save hovered media" },
   "shortcutAllSave":     { "message": "Save all media in focused post" },
+  "shortcutToggleHideSaved": { "message": "Toggle hiding saved posts" },
+  "shortcutNotSet":      { "message": "Not set" },
   "shortcutFocusedSave": { "message": "Save media in focused post" },
   "shortcutPreviewSave": { "message": "Save previewed media" },
   "shortcutClosePreview":{ "message": "Close preview" },
@@ -69,5 +74,7 @@
   "btnSupport": { "message": "♥ Support" },
   "btnSaveSettings": { "message": "Save Settings" },
   "savedMsg":        { "message": "Saved" },
+  "toastHideSavedPostsOn":  { "message": "Hide saved posts: ON" },
+  "toastHideSavedPostsOff": { "message": "Hide saved posts: OFF" },
   "disclaimer":      { "message": "This extension is an independent, unofficial tool and is not affiliated with, endorsed by, or sponsored by X Corp. or Twitter, Inc." }
 }

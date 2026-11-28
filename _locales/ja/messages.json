@@ -4,6 +4,7 @@
 
   "cmdDownloadHovered": { "message": "ホバー中または選択中のツイートメディアをダウンロード" },
   "cmdDownloadAll":     { "message": "選択中の投稿の全メディアをダウンロード" },
+  "cmdToggleHideSavedPosts": { "message": "保存済みメディアのある投稿の非表示を切り替え" },
 
   "statusHoverPrompt": { "message": "メディア付きの投稿にカーソルを合わせてください" },
   "statusNotXTab":     { "message": "X のタブがアクティブではありません" },
@@ -57,10 +58,14 @@
   "hintAskBeforeSave": { "message": "ON にすると毎回ダイアログが開きます。ブラウザの設定より優先されます。" },
   "labelSkipSavedImages": { "message": "保存済みのメディアは再保存しない" },
   "hintSkipSavedImages":  { "message": "ON にすると、過去に保存したことがあるメディアはダウンロードを開始しません。" },
+  "labelHideSavedPosts":  { "message": "保存済みのメディアがある投稿をタイムラインで非表示にする" },
+  "hintHideSavedPosts":   { "message": "1 つでも保存済みのメディアがある投稿を隠します (引用元のメディアは対象外)。保存した直後の投稿は、画面から外れるまで表示したままにします。ショートカットキーでも切り替えられます。" },
 
   "sectionShortcuts":    { "message": "ショートカットキー" },
   "shortcutHoverSave":   { "message": "ホバー中のメディアを保存" },
   "shortcutAllSave":     { "message": "フォーカス中の投稿の全メディアを保存" },
+  "shortcutToggleHideSaved": { "message": "保存済みの投稿の非表示を切り替え" },
+  "shortcutNotSet":      { "message": "未設定" },
   "shortcutFocusedSave": { "message": "フォーカス中の投稿のメディアを保存" },
   "shortcutPreviewSave": { "message": "プレビュー中のメディアを保存" },
   "shortcutClosePreview":{ "message": "プレビューを閉じる" },
@@ -69,5 +74,7 @@
   "btnSupport": { "message": "♥ サポート" },
   "btnSaveSettings": { "message": "設定を保存" },
   "savedMsg":        { "message": "保存しました" },
+  "toastHideSavedPostsOn":  { "message": "保存済みの投稿を非表示: ON" },
+  "toastHideSavedPostsOff": { "message": "保存済みの投稿を非表示: OFF" },
   "disclaimer":      { "message": "This extension is an independent, unofficial tool and is not affiliated with, endorsed by, or sponsored by X Corp. or Twitter, Inc." }
 }
