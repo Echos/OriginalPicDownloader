@@ -63,6 +63,13 @@
         "mac": "Alt+Shift+S"
       },
       "description": "__MSG_cmdDownloadAll__"
+    },
+    "toggle-hide-saved-posts": {
+      "suggested_key": {
+        "default": "Alt+Shift+H",
+        "mac": "Alt+Shift+H"
+      },
+      "description": "__MSG_cmdToggleHideSavedPosts__"
     }
   },
 

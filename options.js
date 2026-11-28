@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = {
   showOverlay: true,
   preferFormat: 'orig',
   skipSavedImages: false,
+  hideSavedPosts: false,
 };
 
 const form = document.getElementById('settings-form');
@@ -22,6 +23,7 @@ async function loadSettings() {
   document.getElementById('showOverlay').checked = settings.showOverlay;
   document.getElementById('askBeforeSave').checked = settings.askBeforeSave;
   document.getElementById('skipSavedImages').checked = settings.skipSavedImages;
+  document.getElementById('hideSavedPosts').checked = settings.hideSavedPosts;
   document.getElementById('language').value = SUPPORTED_LANGS.includes(settings.language)
     ? settings.language
     : DEFAULT_LANG;
@@ -38,6 +40,7 @@ form.addEventListener('submit', async (e) => {
     showOverlay: document.getElementById('showOverlay').checked,
     askBeforeSave: document.getElementById('askBeforeSave').checked,
     skipSavedImages: document.getElementById('skipSavedImages').checked,
+    hideSavedPosts: document.getElementById('hideSavedPosts').checked,
     language: document.getElementById('language').value,
   };
 
@@ -73,9 +76,36 @@ document.querySelectorAll('.token').forEach((token) => {
   });
 });
 
+// ショートカットで切り替えたとき、開いている設定画面のチェックも合わせる
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync' || !changes.hideSavedPosts) return;
+  document.getElementById('hideSavedPosts').checked = Boolean(changes.hideSavedPosts.newValue);
+});
+
+// 割り当て中のキーを表示する (chrome://extensions/shortcuts で変更できるため)
+async function renderHideSavedPostsShortcut() {
+  const cell = document.getElementById('hideSavedPostsShortcut');
+  const commands = await chrome.commands.getAll();
+  const shortcut = commands.find((command) => command.name === 'toggle-hide-saved-posts')?.shortcut;
+  cell.replaceChildren();
+  if (!shortcut) {
+    cell.textContent = t('shortcutNotSet');
+    return;
+  }
+  // Windows は "Alt+Shift+H"、Mac は "⌥⇧H" の形で返る
+  const keys = shortcut.includes('+') ? shortcut.split('+') : [...shortcut];
+  keys.forEach((key, idx) => {
+    if (idx > 0) cell.append(' + ');
+    const kbd = document.createElement('kbd');
+    kbd.textContent = key;
+    cell.append(kbd);
+  });
+}
+
 // i18n 初期化後に描画・設定ロード
 (async () => {
   await i18nInit();
   applyI18n();
   await loadSettings();
+  await renderHideSavedPostsShortcut();
 })();
