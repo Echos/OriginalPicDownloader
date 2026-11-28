@@ -66,8 +66,11 @@
   "shortcutAllSave":     { "message": "Save all media in focused post" },
   "shortcutToggleHideSaved": { "message": "Toggle hiding saved posts" },
   "shortcutNotSet":      { "message": "Not set" },
+  "shortcutFocusedPreview": { "message": "Preview media in focused post" },
   "shortcutFocusedSave": { "message": "Save media in focused post" },
   "shortcutPreviewSave": { "message": "Save previewed media" },
+  "shortcutPreviewNavigate":{ "message": "Next / previous media while previewing" },
+  "overlayNavHint":      { "message": "j: next media  k: previous media" },
   "shortcutClosePreview":{ "message": "Close preview" },
   "shortcutNote":        { "message": "To change shortcuts, open <a href=\"chrome://extensions/shortcuts\" target=\"_blank\">chrome://extensions/shortcuts</a>." },
 

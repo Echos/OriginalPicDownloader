@@ -33,7 +33,7 @@ X (x.com / Twitter) のタイムラインに表示される画像や動画をダ
 - Alt+Shift+S   投稿の全メディアを保存
 - Alt+Shift+H   保存済みメディアがある投稿の非表示を切り替え
 - A             フォーカス中の投稿メディアをプレビュー表示
-- D             プレビュー中のメディアを保存
+- D             プレビュー中（プレビューを開いていないときはフォーカス中の投稿）のメディアを保存
 - J             次のメディアへ（オーバーレイ表示中）
 - K             前のメディアへ（オーバーレイ表示中）
 - Esc           プレビューを閉じる
@@ -72,7 +72,7 @@ Keyboard Shortcuts:
 - Alt+Shift+S     Save all media in focused post
 - Alt+Shift+H     Toggle hiding posts with already-saved media
 - A               Preview media in focused post
-- D               Save previewed media
+- D               Save previewed media (or media in the focused post when no preview is open)
 - J               Next media (while overlay is open)
 - K               Previous media (while overlay is open)
 - Esc             Close preview
@@ -97,10 +97,12 @@ https://echos.github.io/OriginalPicDownloader/privacy.html
   バージョン履歴 / Version History
 ================================================================
 
-v2.0.2 (2026-11-14)
+v2.0.3 (2026-11-28)
   - 拡張機能アイコンを刷新（メディアカードとしおりリボンのデザイン）
   - Windows・高解像度ディスプレイ向けに 32px アイコンを追加
   - 保存済みメディアがある投稿をタイムラインで非表示にする設定を追加（初期値 Off、Alt+Shift+H で切り替え）
+  - 設定画面のショートカット一覧を実際のキーに修正（拡張のショートカットは割り当て中のキーを表示し、A・J/K を追加）
+  - プレビューの操作ヒントを表示言語に合わせて表示
 
 v2.0.1 (2026-11-07)
   - 保存済みマークを投稿画像・プレビュー・ポップアップの左上に移動
