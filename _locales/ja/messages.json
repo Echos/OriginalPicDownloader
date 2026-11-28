@@ -66,8 +66,11 @@
   "shortcutAllSave":     { "message": "フォーカス中の投稿の全メディアを保存" },
   "shortcutToggleHideSaved": { "message": "保存済みの投稿の非表示を切り替え" },
   "shortcutNotSet":      { "message": "未設定" },
+  "shortcutFocusedPreview": { "message": "フォーカス中の投稿のメディアをプレビュー" },
   "shortcutFocusedSave": { "message": "フォーカス中の投稿のメディアを保存" },
   "shortcutPreviewSave": { "message": "プレビュー中のメディアを保存" },
+  "shortcutPreviewNavigate":{ "message": "プレビュー中に次 / 前のメディアへ" },
+  "overlayNavHint":      { "message": "j: 次のメディア  k: 前のメディア" },
   "shortcutClosePreview":{ "message": "プレビューを閉じる" },
   "shortcutNote":        { "message": "ショートカットを変更するには <a href=\"chrome://extensions/shortcuts\" target=\"_blank\">chrome://extensions/shortcuts</a> を開いてください。" },
 

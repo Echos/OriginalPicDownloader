@@ -684,7 +684,7 @@ function renderOverlay() {
       user-select: none;
       white-space: nowrap;
     `;
-    hint.textContent = 'j: 次の画像  k: 前の画像';
+    hint.textContent = csT('overlayNavHint');
     overlay.appendChild(hint);
   }
 

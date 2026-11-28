@@ -82,23 +82,24 @@ chrome.storage.onChanged.addListener((changes, area) => {
   document.getElementById('hideSavedPosts').checked = Boolean(changes.hideSavedPosts.newValue);
 });
 
-// 割り当て中のキーを表示する (chrome://extensions/shortcuts で変更できるため)
-async function renderHideSavedPostsShortcut() {
-  const cell = document.getElementById('hideSavedPostsShortcut');
+// 拡張のコマンドは割り当て中のキーを表示する (chrome://extensions/shortcuts で変更できるため)
+async function renderCommandShortcuts() {
   const commands = await chrome.commands.getAll();
-  const shortcut = commands.find((command) => command.name === 'toggle-hide-saved-posts')?.shortcut;
-  cell.replaceChildren();
-  if (!shortcut) {
-    cell.textContent = t('shortcutNotSet');
-    return;
-  }
-  // Windows は "Alt+Shift+H"、Mac は "⌥⇧H" の形で返る
-  const keys = shortcut.includes('+') ? shortcut.split('+') : [...shortcut];
-  keys.forEach((key, idx) => {
-    if (idx > 0) cell.append(' + ');
-    const kbd = document.createElement('kbd');
-    kbd.textContent = key;
-    cell.append(kbd);
+  document.querySelectorAll('[data-command]').forEach((cell) => {
+    const shortcut = commands.find((command) => command.name === cell.dataset.command)?.shortcut;
+    cell.replaceChildren();
+    if (!shortcut) {
+      cell.textContent = t('shortcutNotSet');
+      return;
+    }
+    // Windows は "Alt+Shift+H"、Mac は "⌥⇧H" の形で返る
+    const keys = shortcut.includes('+') ? shortcut.split('+') : [...shortcut];
+    keys.forEach((key, idx) => {
+      if (idx > 0) cell.append(' + ');
+      const kbd = document.createElement('kbd');
+      kbd.textContent = key;
+      cell.append(kbd);
+    });
   });
 }
 
@@ -107,5 +108,5 @@ async function renderHideSavedPostsShortcut() {
   await i18nInit();
   applyI18n();
   await loadSettings();
-  await renderHideSavedPostsShortcut();
+  await renderCommandShortcuts();
 })();
